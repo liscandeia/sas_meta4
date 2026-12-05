@@ -1,0 +1,98 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          /* stand-in for the Enterprise Guide helper macro: drop a table if it exists */
+4          %macro _eg_conditional_dropds(dsname);
+5            %if %sysfunc(exist(&dsname)) %then %do;
+6              proc sql; drop table &dsname; quit;
+7            %end;
+8          %mend _eg_conditional_dropds;
+9          /* small mock of the census enrolment table the script reads */
+10         libname DATADEED ".";
+NOTE: Library DATADEED assigned path=..
+11         data DATADEED.BAS_MATRICULA;
+12           input NU_ANO_CENSO TP_SEXO TP_COR_RACA CO_REGIAO CO_UF CO_MUNICIPIO TP_DEPENDENCIA TP_LOCALIZACAO
+13                 TP_TIPO_ATENDIMENTO_TURMA NU_IDADE_REFERENCIA IN_NECESSIDADE_ESPECIAL IN_ESPECIAL_EXCLUSIVA
+14                 NU_DUR_AEE_MESMA_REDE NU_DUR_AEE_OUTRAS_REDES;
+15           datalines;
+28         ;
+29         run;
+NOTE: DATA DATADEED.BAS_MATRICULA
+
+NOTE: Processing inline DATALINES (12 lines)
+
+NOTE: The data set DATADEED.BAS_MATRICULA has 12 observations and 14 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+30
+31         %_eg_conditional_dropds(WORK.META4_2014);
+32
+33         PROC SQL;
+34            CREATE TABLE WORK.META4_2014 AS
+35            SELECT t1.NU_ANO_CENSO,
+36                   t1.TP_SEXO,
+37                   t1.TP_COR_RACA,
+38                   t1.CO_REGIAO,
+39                   t1.CO_UF,
+40                   t1.CO_MUNICIPIO,
+41                   t1.TP_DEPENDENCIA,
+42                   t1.TP_LOCALIZACAO,
+43                   /* NUM_4B */
+44                     (SUM(CASE
+45                        WHEN t1.IN_ESPECIAL_EXCLUSIVA = 0 THEN 1
+46                        ELSE 0
+47                     END)) AS NUM_4B,
+48                   /* NUM_4C */
+49                     (SUM(t1.NU_DUR_AEE_MESMA_REDE>0 OR t1.NU_DUR_AEE_OUTRAS_REDES>0 OR t1.IN_ESPECIAL_EXCLUSIVA = 1)) AS NUM_4C,
+50                   /* DEN_4 */
+51                     (SUM(1)) AS DEN_4,
+52                   /* NO_SEXO */
+53                     (CASE
+54                        WHEN t1.TP_SEXO = 1 THEN 'Masculino'
+55                        WHEN t1.TP_SEXO = 2 THEN 'Feminino'
+56                     END) AS NO_SEXO,
+57                   /* NO_COR_RACA */
+58                     (CASE
+59                        WHEN t1.TP_COR_RACA = 0 THEN 'Não declarada'
+60                        WHEN t1.TP_COR_RACA = 1 THEN 'Branca'
+61                        WHEN t1.TP_COR_RACA = 2 THEN 'Preta'
+62                        WHEN t1.TP_COR_RACA = 3 THEN 'Parda'
+63                        WHEN t1.TP_COR_RACA = 4 THEN 'Amarela'
+64                        WHEN t1.TP_COR_RACA = 5 THEN 'Indígena'
+65                     END) AS NO_COR_RACA,
+66                   /* NO_DEPENDENCIA */
+67                     (CASE
+68                        WHEN t1.TP_DEPENDENCIA = 1 THEN 'Federal'
+69                        WHEN t1.TP_DEPENDENCIA = 2 THEN 'Estadual'
+70                        WHEN t1.TP_DEPENDENCIA = 3 THEN 'Municipal'
+71                        WHEN t1.TP_DEPENDENCIA = 4 THEN 'Privada'
+72                     END) AS NO_DEPENDENCIA,
+73                   /* NO_LOCALIZACAO */
+74                     (CASE
+75                        WHEN t1.TP_LOCALIZACAO = 1 THEN 'Urbana'
+76                        WHEN t1.TP_LOCALIZACAO = 2 THEN 'Rural'
+77                     END) AS NO_LOCALIZACAO
+78               FROM DATADEED.BAS_MATRICULA t1
+79               WHERE t1.TP_TIPO_ATENDIMENTO_TURMA IN
+80                    (
+81                    1,
+82                    2
+83                    ) AND t1.NU_IDADE_REFERENCIA BETWEEN 4 AND 17 AND t1.IN_NECESSIDADE_ESPECIAL = 1 AND t1.NU_ANO_CENSO = 2014
+84               GROUP BY t1.NU_ANO_CENSO,
+85                        t1.TP_SEXO,
+86                        t1.TP_COR_RACA,
+87                        t1.CO_REGIAO,
+88                        t1.CO_UF,
+89                        t1.CO_MUNICIPIO,
+90                        t1.TP_DEPENDENCIA,
+91                        t1.TP_LOCALIZACAO,
+92                        (CALCULATED NO_SEXO),
+93                        (CALCULATED NO_COR_RACA),
+94                        (CALCULATED NO_DEPENDENCIA),
+95                        (CALCULATED NO_LOCALIZACAO);
+96         QUIT;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.META4_2014 created, with 5 rows and 15 columns.
+NOTE: PROC SQL statement used.

@@ -1,0 +1,9 @@
+{
+  "_captured_at": "2026-12-05T05:20:00Z",
+  "_captured_run_id": "r_d6fa048a331942b78f5bcd40e032d9a1",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": ["NOTE: The data set DATADEED.BAS_MATRICULA has 12 observations and 14 variables.", "NOTE: Table WORK.META4_2014 created, with 5 rows and 15 columns."],
+  "log_does_not_contain": ["ERROR:", "[JENNER-ERROR"],
+  "diagnostics": {"parse_warnings": [], "runtime_warnings": []}
+}
